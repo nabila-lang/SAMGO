@@ -1,4 +1,7 @@
+
 import 'package:flutter/material.dart';
+
+import 'database/db_helper.dart';
 
 import 'screens/splash_screen.dart';
 import 'screens/login_screen.dart';
@@ -10,7 +13,12 @@ import 'screens/history_screen.dart';
 import 'screens/detail_screen.dart';
 import 'screens/profile_screen.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Inisialisasi database SQLite
+  await DBHelper.instance.database;
+
   runApp(const SAMGOApp());
 }
 
