@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'account_info_screen.dart';
 import 'about_samgo_screen.dart';
 
@@ -100,45 +101,45 @@ class ProfileScreen extends StatelessWidget {
             ),
             const SizedBox(height: 24),
 
-// Menu
-Container(
-  decoration: BoxDecoration(
-    color: _abuMuda,
-    borderRadius: BorderRadius.circular(16),
-  ),
-  child: Column(
-    children: [
-      // 1. Ubah menu Informasi Akun agar pindah ke halaman baru
-      _menu(
-        Icons.person_outline,
-        'Informasi Akun',
-        () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => const AccountInfoScreen(),
+            // Menu
+            Container(
+              decoration: BoxDecoration(
+                color: _abuMuda,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                children: [
+                  _menu(Icons.person_outline, 'Informasi Akun', () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const AccountInfoScreen(),
+                      ),
+                    );
+                  }),
+                  const Divider(height: 1, indent: 16, endIndent: 16),
+                  _menu(Icons.info_outline, 'Tentang SAMGO', () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const AboutSamgoScreen(),
+                      ),
+                    );
+                  }),
+                  const Divider(height: 1, indent: 16, endIndent: 16),
+                  _menu(Icons.help_outline, 'Pusat Bantuan', () {
+                    // TODO: ganti dengan halaman Pusat Bantuan dari teman
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Halaman Pusat Bantuan segera hadir'),
+                      ),
+                    );
+                  }),
+                ],
+              ),
             ),
-          );
-        },
-      ),
-      const Divider(height: 1, indent: 16, endIndent: 16),
-      
-      // 2. Ubah menu Tentang SAMGO agar pindah ke halaman baru
-      _menu(
-        Icons.info_outline,
-        'Tentang SAMGO',
-        () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => const AboutSamgoScreen(),
-            ),
-          );
-        },
-      ),
-    ],
-  ),
-),
+            const SizedBox(height: 24),
+
             // Logout
             SizedBox(
               width: double.infinity,
