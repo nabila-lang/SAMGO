@@ -7,8 +7,15 @@ class ConfirmationScreen extends StatelessWidget {
   static const Color _dark = Color(0xFF252525);
 
   // Serpihan confetti kecil
-  Widget _confetti(Color color, double angle,
-      {double? left, double? right, double? top, double? bottom, double w = 14}) {
+  Widget _confetti(
+    Color color,
+    double angle, {
+    double? left,
+    double? right,
+    double? top,
+    double? bottom,
+    double w = 14,
+  }) {
     return Positioned(
       left: left,
       right: right,
@@ -101,17 +108,64 @@ class ConfirmationScreen extends StatelessWidget {
                             color: _green,
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.check,
-                              color: Colors.white, size: 50),
+                          child: const Icon(
+                            Icons.check,
+                            color: Colors.white,
+                            size: 50,
+                          ),
                         ),
-                        _confetti(const Color(0xFFF28C28), -0.6, left: 8, top: 36),
-                        _confetti(const Color(0xFFF2C94C), 0.8, left: 30, top: 10, w: 9),
-                        _confetti(const Color(0xFFB5546B), -0.9, right: 26, top: 8, w: 10),
-                        _confetti(const Color(0xFF6FBF4A), -0.5, right: 2, top: 44),
-                        _confetti(const Color(0xFFF28C28), 0.7, right: 10, bottom: 30),
-                        _confetti(const Color(0xFF6FBF4A), 0.6, left: 2, bottom: 40),
-                        _confetti(const Color(0xFFF2C94C), -0.3, left: 36, bottom: 10, w: 9),
-                        _confetti(const Color(0xFF3BA7A0), 0.9, right: 44, bottom: 6, w: 10),
+                        _confetti(
+                          const Color(0xFFF28C28),
+                          -0.6,
+                          left: 8,
+                          top: 36,
+                        ),
+                        _confetti(
+                          const Color(0xFFF2C94C),
+                          0.8,
+                          left: 30,
+                          top: 10,
+                          w: 9,
+                        ),
+                        _confetti(
+                          const Color(0xFFB5546B),
+                          -0.9,
+                          right: 26,
+                          top: 8,
+                          w: 10,
+                        ),
+                        _confetti(
+                          const Color(0xFF6FBF4A),
+                          -0.5,
+                          right: 2,
+                          top: 44,
+                        ),
+                        _confetti(
+                          const Color(0xFFF28C28),
+                          0.7,
+                          right: 10,
+                          bottom: 30,
+                        ),
+                        _confetti(
+                          const Color(0xFF6FBF4A),
+                          0.6,
+                          left: 2,
+                          bottom: 40,
+                        ),
+                        _confetti(
+                          const Color(0xFFF2C94C),
+                          -0.3,
+                          left: 36,
+                          bottom: 10,
+                          w: 9,
+                        ),
+                        _confetti(
+                          const Color(0xFF3BA7A0),
+                          0.9,
+                          right: 44,
+                          bottom: 6,
+                          w: 10,
+                        ),
                       ],
                     ),
                   ),
@@ -145,7 +199,11 @@ class ConfirmationScreen extends StatelessWidget {
                         elevation: 0,
                       ),
                       onPressed: () {
-                        // Navigator.pushNamed(context, '/history');
+                        Navigator.pushNamedAndRemoveUntil(
+                          context,
+                          '/history',
+                          ModalRoute.withName('/home'),
+                        );
                       },
                       child: const Text(
                         'Lihat Riwayat',
