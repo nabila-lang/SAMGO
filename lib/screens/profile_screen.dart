@@ -1,4 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+
+import '../database/db_helper.dart';
+import '../database/session_manager.dart';
+import '../models/user_model.dart';
+
 import 'account_info_screen.dart';
 import 'about_samgo_screen.dart';
 
@@ -7,35 +14,68 @@ const Color _hijauMuda = Color(0xFFDDF3E3);
 const Color _abuMuda = Color(0xFFF3F5F3);
 const Color _teks = Color(0xFF252525);
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
-  // Data contoh (sesuai storyboard). Ganti dengan data akun asli saat integrasi.
-  static const String _nama = 'Andi Pratama';
-  static const String _email = 'andi@email.com';
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
 
-  void _tampilInfo(BuildContext context, String judul, String isi) {
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(
-          judul,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-        ),
-        content: Text(isi, style: const TextStyle(fontSize: 14)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Tutup', style: TextStyle(color: _hijau)),
-          ),
-        ],
-      ),
-    );
+class _ProfileScreenState extends State<ProfileScreen> {
+  UserModel? _user;
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUser();
   }
 
-  void _konfirmasiLogout(BuildContext context) {
-    showDialog(
+  Future<void> _loadUser() async {
+    try {
+      final userId = await SessionManager.getUserId();
+
+      if (userId == null) {
+        if (!mounted) return;
+
+        Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
+        return;
+      }
+
+      final user = await DBHelper.instance.getUserById(userId);
+
+      if (!mounted) return;
+
+      if (user == null) {
+        await SessionManager.clearSession();
+
+        if (!mounted) return;
+
+        Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
+        return;
+      }
+
+      setState(() {
+        _user = user;
+        _isLoading = false;
+      });
+    } catch (e) {
+      debugPrint('Gagal memuat profil: $e');
+
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Gagal mengambil data profil')),
+      );
+    }
+  }
+
+  Future<void> _konfirmasiLogout() async {
+    final konfirmasi = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -49,23 +89,35 @@ class ProfileScreen extends StatelessWidget {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
+            onPressed: () => Navigator.pop(dialogContext, false),
             child: const Text('Batal', style: TextStyle(color: Colors.grey)),
           ),
           TextButton(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              Navigator.pushNamedAndRemoveUntil(
-                context,
-                '/login',
-                (route) => false,
-              );
-            },
+            onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('Keluar', style: TextStyle(color: Colors.red)),
           ),
         ],
       ),
     );
+
+    if (konfirmasi != true || !mounted) return;
+
+    await SessionManager.clearSession();
+
+    if (!mounted) return;
+
+    Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
+  }
+
+  Future<void> _bukaInformasiAkun() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const AccountInfoScreen()),
+    );
+
+    if (!mounted) return;
+
+    await _loadUser();
   }
 
   Widget _menu(IconData ikon, String teks, VoidCallback onTap) {
@@ -74,6 +126,24 @@ class ProfileScreen extends StatelessWidget {
       leading: Icon(ikon, color: _hijau),
       title: Text(teks, style: const TextStyle(fontSize: 14, color: _teks)),
       trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+    );
+  }
+
+  Widget _fotoProfil() {
+    final path = _user?.fotoProfil;
+
+    if (path != null && path.isNotEmpty && File(path).existsSync()) {
+      return CircleAvatar(
+        radius: 48,
+        backgroundColor: _hijauMuda,
+        backgroundImage: FileImage(File(path)),
+      );
+    }
+
+    return const CircleAvatar(
+      radius: 48,
+      backgroundColor: _hijauMuda,
+      child: Icon(Icons.person, size: 56, color: _hijau),
     );
   }
 
@@ -94,93 +164,101 @@ class ProfileScreen extends StatelessWidget {
           ),
         ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            const SizedBox(height: 8),
-            // Foto profil
-            const CircleAvatar(
-              radius: 48,
-              backgroundColor: _hijauMuda,
-              child: Icon(Icons.person, size: 56, color: _hijau),
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              _nama,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: _teks,
-              ),
-            ),
-            const Text(
-              _email,
-              style: TextStyle(fontSize: 12, color: Colors.grey),
-            ),
-            const SizedBox(height: 24),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator(color: _hijau))
+          : _user == null
+          ? const Center(child: Text('Data pengguna tidak ditemukan'))
+          : SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  const SizedBox(height: 8),
 
-// Menu
-Container(
-  decoration: BoxDecoration(
-    color: _abuMuda,
-    borderRadius: BorderRadius.circular(16),
-  ),
-  child: Column(
-    children: [
-      // 1. Ubah menu Informasi Akun agar pindah ke halaman baru
-      _menu(
-        Icons.person_outline,
-        'Informasi Akun',
-        () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => const AccountInfoScreen(),
-            ),
-          );
-        },
-      ),
-      const Divider(height: 1, indent: 16, endIndent: 16),
-      
-      // 2. Ubah menu Tentang SAMGO agar pindah ke halaman baru
-      _menu(
-        Icons.info_outline,
-        'Tentang SAMGO',
-        () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => const AboutSamgoScreen(),
-            ),
-          );
-        },
-      ),
-    ],
-  ),
-),
-            // Logout
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: OutlinedButton(
-                onPressed: () => _konfirmasiLogout(context),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.red,
-                  side: const BorderSide(color: Colors.red, width: 1.5),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                  _fotoProfil(),
+
+                  const SizedBox(height: 12),
+
+                  Text(
+                    _user!.nama,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: _teks,
+                    ),
                   ),
-                ),
-                child: const Text(
-                  'Logout',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                ),
+
+                  Text(
+                    _user!.email,
+                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  ),
+
+                  const SizedBox(height: 24),
+
+                  Container(
+                    decoration: BoxDecoration(
+                      color: _abuMuda,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Column(
+                      children: [
+                        _menu(
+                          Icons.person_outline,
+                          'Informasi Akun',
+                          _bukaInformasiAkun,
+                        ),
+
+                        const Divider(height: 1, indent: 16, endIndent: 16),
+
+                        _menu(Icons.info_outline, 'Tentang SAMGO', () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const AboutSamgoScreen(),
+                            ),
+                          );
+                        }),
+
+                        const Divider(height: 1, indent: 16, endIndent: 16),
+
+                        _menu(Icons.help_outline, 'Pusat Bantuan', () {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Halaman Pusat Bantuan belum dihubungkan',
+                              ),
+                            ),
+                          );
+                        }),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 24),
+
+                  SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: OutlinedButton(
+                      onPressed: _konfirmasiLogout,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.red,
+                        side: const BorderSide(color: Colors.red, width: 1.5),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: const Text(
+                        'Logout',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
-      ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: 2,
         selectedItemColor: _hijau,

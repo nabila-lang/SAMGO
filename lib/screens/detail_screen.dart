@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 
@@ -13,12 +13,9 @@ class DetailScreen extends StatelessWidget {
   final String estimasiBerat;
   final String alamat;
   final String tanggal;
-  final String status; // 'Menunggu' | 'Diproses' | 'Selesai'
-  final String? catatan;
-  final Uint8List? fotoBytes; // foto dari form (opsional)
+  final String status;
+  final String? fotoPath;
 
-  /// Semua parameter punya nilai default (data contoh dari storyboard),
-  /// jadi halaman ini bisa dibuka tanpa data: DetailScreen()
   const DetailScreen({
     super.key,
     this.nomor = '#001',
@@ -27,8 +24,7 @@ class DetailScreen extends StatelessWidget {
     this.alamat = 'Jl. Merdeka No. 10',
     this.tanggal = '5 Nov 2026',
     this.status = 'Menunggu',
-    this.catatan = 'Plastik sudah dibersihkan',
-    this.fotoBytes,
+    this.fotoPath,
   });
 
   Color get _warnaStatus {
@@ -53,21 +49,35 @@ class DetailScreen extends StatelessWidget {
     }
   }
 
-  Widget _baris(IconData ikon, String label, String nilai) {
+  Widget _baris(
+    IconData ikon,
+    String label,
+    String nilai,
+  ) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(ikon, color: _hijau, size: 20),
+          Icon(
+            ikon,
+            color: _hijau,
+            size: 20,
+          ),
+
           const SizedBox(width: 12),
+
           SizedBox(
             width: 110,
             child: Text(
               label,
-              style: const TextStyle(fontSize: 14, color: _teksSamar),
+              style: const TextStyle(
+                fontSize: 14,
+                color: _teksSamar,
+              ),
             ),
           ),
+
           Expanded(
             child: Text(
               ': $nilai',
@@ -83,17 +93,55 @@ class DetailScreen extends StatelessWidget {
     );
   }
 
+  Widget _fotoPengganti() {
+    return Container(
+      width: double.infinity,
+      height: 170,
+      color: _hijauMuda,
+      child: const Icon(
+        Icons.recycling,
+        size: 64,
+        color: _hijau,
+      ),
+    );
+  }
+
+  Widget _tampilanFoto() {
+    if (fotoPath != null && fotoPath!.isNotEmpty) {
+      return Image.file(
+        File(fotoPath!),
+        width: double.infinity,
+        height: 170,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) {
+          return _fotoPengganti();
+        },
+      );
+    }
+
+    return _fotoPengganti();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
+
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
+
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios, color: _teks, size: 20),
-          onPressed: () => Navigator.pop(context),
+          icon: const Icon(
+            Icons.arrow_back_ios,
+            color: _teks,
+            size: 20,
+          ),
+          onPressed: () {
+            Navigator.pop(context);
+          },
         ),
+
         title: const Text(
           'Detail Penjemputan',
           style: TextStyle(
@@ -103,35 +151,29 @@ class DetailScreen extends StatelessWidget {
           ),
         ),
       ),
+
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          padding: const EdgeInsets.fromLTRB(
+            16,
+            8,
+            16,
+            24,
+          ),
+
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Foto sampah
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 170,
-                  child: fotoBytes != null
-                      ? Image.memory(fotoBytes!, fit: BoxFit.cover)
-                      : Container(
-                          color: _hijauMuda,
-                          child: const Icon(
-                            Icons.recycling,
-                            size: 64,
-                            color: _hijau,
-                          ),
-                        ),
-                ),
+                child: _tampilanFoto(),
               ),
+
               const SizedBox(height: 16),
 
-              // Nomor + status
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                mainAxisAlignment:
+                    MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
                     nomor,
@@ -141,15 +183,18 @@ class DetailScreen extends StatelessWidget {
                       color: _teks,
                     ),
                   ),
+
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
                       vertical: 5,
                     ),
+
                     decoration: BoxDecoration(
                       color: _latarStatus,
                       borderRadius: BorderRadius.circular(20),
                     ),
+
                     child: Text(
                       status,
                       style: TextStyle(
@@ -161,61 +206,63 @@ class DetailScreen extends StatelessWidget {
                   ),
                 ],
               ),
+
               const SizedBox(height: 8),
 
-              // Informasi pengajuan
-              _baris(Icons.recycling, 'Jenis Sampah', jenisSampah),
-              _baris(Icons.scale, 'Estimasi Berat', estimasiBerat),
-              _baris(Icons.location_on, 'Alamat', alamat),
-              _baris(Icons.calendar_today, 'Tanggal', tanggal),
-              const SizedBox(height: 12),
+              _baris(
+                Icons.recycling,
+                'Jenis Sampah',
+                jenisSampah,
+              ),
 
-              // Catatan
-              if (catatan != null && catatan!.isNotEmpty)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE3F2FD),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Catatan:',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: _teks,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        catatan!,
-                        style: const TextStyle(fontSize: 12, color: _teks),
-                      ),
-                    ],
-                  ),
-                ),
+              _baris(
+                Icons.scale,
+                'Estimasi Berat',
+                estimasiBerat,
+              ),
+
+              _baris(
+                Icons.location_on,
+                'Alamat',
+                alamat,
+              ),
+
+              _baris(
+                Icons.calendar_today,
+                'Tanggal',
+                tanggal,
+              ),
+
               const SizedBox(height: 24),
 
-              // Tombol kembali
               SizedBox(
                 width: double.infinity,
                 height: 50,
+
                 child: OutlinedButton(
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: () {
+                    Navigator.pop(context);
+                  },
+
                   style: OutlinedButton.styleFrom(
                     foregroundColor: _hijau,
-                    side: const BorderSide(color: _hijau, width: 1.5),
+
+                    side: const BorderSide(
+                      color: _hijau,
+                      width: 1.5,
+                    ),
+
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
+
                   child: const Text(
                     'Kembali',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),

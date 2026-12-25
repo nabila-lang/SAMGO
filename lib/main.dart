@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'database/db_helper.dart';
+
 import 'screens/splash_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/signup_screen.dart';
@@ -10,7 +12,12 @@ import 'screens/history_screen.dart';
 import 'screens/detail_screen.dart';
 import 'screens/profile_screen.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Inisialisasi database SQLite
+  await DBHelper.instance.database;
+
   runApp(const SAMGOApp());
 }
 
@@ -22,11 +29,17 @@ class SAMGOApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'SAMGO',
+
       theme: ThemeData(
         fontFamily: 'Poppins',
         scaffoldBackgroundColor: const Color(0xFFFFFFFF),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF16834A),
+        ),
       ),
+
       initialRoute: '/',
+
       routes: {
         '/': (context) => const SplashScreen(),
         '/login': (context) => const LoginScreen(),

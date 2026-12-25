@@ -77,6 +77,8 @@ class _AccountInfoScreenState extends State<AccountInfoScreen> {
 
     if (pilihan == null) return;
 
+    if (!mounted) return; // TAMBAHKAN INI
+
     XFile? hasil;
     if (pilihan == 'kamera') {
       hasil = await Navigator.push<XFile>(
@@ -92,8 +94,11 @@ class _AccountInfoScreenState extends State<AccountInfoScreen> {
     }
 
     if (hasil == null) return;
+
     final bytes = await hasil.readAsBytes();
+
     if (!mounted) return;
+
     setState(() => _fotoProfil = bytes);
 
     // TODO: upload `hasil` ke backend supaya foto tersimpan permanen
