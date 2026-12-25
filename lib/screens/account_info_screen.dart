@@ -1,16 +1,20 @@
-import 'dart:typed_data';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
+
+import '../database/db_helper.dart';
+import '../database/session_manager.dart';
+import '../models/user_model.dart';
 
 import 'change_email_screen.dart';
 import 'change_password_screen.dart';
 import 'change_phone_screen.dart';
 import 'samgo_page.dart';
-import 'webcam.dart'; // WebcamPage buatan temanmu (sesuaikan path kalau beda folder)
+import 'webcam.dart';
 
 /// Halaman Informasi Akun.
-/// Taruh di: lib/screens/account_info_screen.dart
 class AccountInfoScreen extends StatefulWidget {
   const AccountInfoScreen({super.key});
 
@@ -19,14 +23,57 @@ class AccountInfoScreen extends StatefulWidget {
 }
 
 class _AccountInfoScreenState extends State<AccountInfoScreen> {
-  Uint8List? _fotoProfil; // null = pakai avatar default
+  UserModel? _user;
+  bool _isLoading = true;
+  bool _isSavingPhoto = false;
 
-  // Data dummy, nanti ganti dengan data user asli dari backend
-  final String _nama = 'Andi Pratama';
-  final String _email = 'andi@email.com';
-  final String _noHp = '0812 3456 7890';
+  @override
+  void initState() {
+    super.initState();
+    _muatDataAkun();
+  }
 
-  /// Bottom sheet pilihan: kamera atau galeri
+  /// Mengambil data pengguna dari database.
+  Future<void> _muatDataAkun() async {
+    try {
+      final userId = await SessionManager.getUserId();
+
+      if (userId == null) {
+        if (!mounted) return;
+        Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
+        return;
+      }
+
+      final user = await DBHelper.instance.getUserById(userId);
+
+      if (!mounted) return;
+
+      if (user == null) {
+        await SessionManager.clearSession();
+
+        if (!mounted) return;
+        Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
+        return;
+      }
+
+      setState(() {
+        _user = user;
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal memuat informasi akun: $e')),
+      );
+    }
+  }
+
+  /// Memilih sumber foto profil.
   Future<void> _pilihSumberFoto() async {
     final pilihan = await showModalBottomSheet<String>(
       context: context,
@@ -75,88 +122,165 @@ class _AccountInfoScreenState extends State<AccountInfoScreen> {
       ),
     );
 
-    if (pilihan == null) return;
+    if (!mounted || pilihan == null) return;
 
     XFile? hasil;
+
     if (pilihan == 'kamera') {
       hasil = await Navigator.push<XFile>(
         context,
         MaterialPageRoute(builder: (_) => const WebcamPage()),
       );
+
+      if (!mounted) return;
     } else {
       hasil = await ImagePicker().pickImage(
         source: ImageSource.gallery,
         maxWidth: 1024,
         imageQuality: 85,
       );
+
+      if (!mounted) return;
     }
 
     if (hasil == null) return;
-    final bytes = await hasil.readAsBytes();
-    if (!mounted) return;
-    setState(() => _fotoProfil = bytes);
 
-    // TODO: upload `hasil` ke backend supaya foto tersimpan permanen
+    await _simpanFoto(hasil);
+  }
+
+  /// Menyimpan foto ke penyimpanan internal dan path ke SQLite.
+  Future<void> _simpanFoto(XFile foto) async {
+    if (_user == null || _user!.id == null) return;
+
+    setState(() {
+      _isSavingPhoto = true;
+    });
+
+    try {
+      final direktori = await getApplicationDocumentsDirectory();
+
+      final ekstensi = foto.name.contains('.')
+          ? foto.name.split('.').last
+          : 'jpg';
+
+      final namaFile =
+          'profil_${_user!.id}_${DateTime.now().microsecondsSinceEpoch}.$ekstensi';
+
+      final pathFoto = '${direktori.path}/$namaFile';
+
+      await File(foto.path).copy(pathFoto);
+
+      final userLama = _user!;
+
+      final userBaru = UserModel(
+        id: userLama.id,
+        nama: userLama.nama,
+        email: userLama.email,
+        noHp: userLama.noHp,
+        passwordHash: userLama.passwordHash,
+        passwordSalt: userLama.passwordSalt,
+        fotoProfil: pathFoto,
+      );
+
+      await DBHelper.instance.updateUser(userBaru);
+
+      if (!mounted) return;
+
+      setState(() {
+        _user = userBaru;
+        _isSavingPhoto = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Foto profil berhasil disimpan.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isSavingPhoto = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal menyimpan foto profil: $e')),
+      );
+    }
+  }
+
+  /// Membuka halaman perubahan akun lalu memuat ulang data.
+  Future<void> _bukaHalaman(Widget halaman) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => halaman));
+
+    if (!mounted) return;
+
+    await _muatDataAkun();
   }
 
   @override
   Widget build(BuildContext context) {
     return SamgoPage(
       title: 'Informasi Akun',
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-        child: Column(
-          children: [
-            _buildProfileCard(),
-            const SizedBox(height: 16),
-            _MenuItem(
-              icon: Icons.email,
-              title: 'Ubah Email',
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const ChangeEmailScreen()),
+      child: _isLoading
+          ? const Center(
+              child: CircularProgressIndicator(color: SamgoColors.green),
+            )
+          : _user == null
+          ? const Center(child: Text('Data akun tidak ditemukan.'))
+          : SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+              child: Column(
+                children: [
+                  _buildProfileCard(),
+                  const SizedBox(height: 16),
+                  _MenuItem(
+                    icon: Icons.email,
+                    title: 'Ubah Email',
+                    onTap: () => _bukaHalaman(const ChangeEmailScreen()),
+                  ),
+                  _MenuItem(
+                    icon: Icons.call,
+                    title: 'Ubah Nomor HP',
+                    onTap: () => _bukaHalaman(const ChangePhoneScreen()),
+                  ),
+                  _MenuItem(
+                    icon: Icons.lock,
+                    title: 'Ubah Password',
+                    onTap: () => _bukaHalaman(const ChangePasswordScreen()),
+                  ),
+                ],
               ),
             ),
-            _MenuItem(
-              icon: Icons.call,
-              title: 'Ubah Nomor HP',
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const ChangePhoneScreen()),
-              ),
-            ),
-            _MenuItem(
-              icon: Icons.lock,
-              title: 'Ubah Password',
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const ChangePasswordScreen()),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 
   Widget _buildProfileCard() {
+    final user = _user!;
+    final pathFoto = user.fotoProfil;
+
+    final fotoTersedia =
+        pathFoto != null && pathFoto.isNotEmpty && File(pathFoto).existsSync();
+
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: samgoCardDecoration(radius: 24),
       child: Row(
         children: [
           GestureDetector(
-            onTap: _pilihSumberFoto,
+            onTap: _isSavingPhoto ? null : _pilihSumberFoto,
             child: Stack(
               children: [
                 CircleAvatar(
                   radius: 44,
                   backgroundColor: SamgoColors.lightGreen,
-                  backgroundImage:
-                      _fotoProfil != null ? MemoryImage(_fotoProfil!) : null,
-                  child: _fotoProfil == null
-                      ? const Icon(Icons.person,
-                          size: 52, color: SamgoColors.green)
+                  backgroundImage: fotoTersedia
+                      ? FileImage(File(pathFoto))
+                      : null,
+                  child: !fotoTersedia
+                      ? const Icon(
+                          Icons.person,
+                          size: 52,
+                          color: SamgoColors.green,
+                        )
                       : null,
                 ),
                 Positioned(
@@ -170,8 +294,19 @@ class _AccountInfoScreenState extends State<AccountInfoScreen> {
                       shape: BoxShape.circle,
                       border: Border.all(color: Colors.white, width: 2),
                     ),
-                    child: const Icon(Icons.camera_alt,
-                        size: 15, color: Colors.white),
+                    child: _isSavingPhoto
+                        ? const Padding(
+                            padding: EdgeInsets.all(7),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(
+                            Icons.camera_alt,
+                            size: 15,
+                            color: Colors.white,
+                          ),
                   ),
                 ),
               ],
@@ -183,7 +318,7 @@ class _AccountInfoScreenState extends State<AccountInfoScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  _nama,
+                  user.nama,
                   style: const TextStyle(
                     fontFamily: 'Poppins',
                     fontSize: 20,
@@ -193,7 +328,7 @@ class _AccountInfoScreenState extends State<AccountInfoScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  _email,
+                  user.email,
                   style: const TextStyle(
                     fontFamily: 'Poppins',
                     fontSize: 14,
@@ -203,15 +338,22 @@ class _AccountInfoScreenState extends State<AccountInfoScreen> {
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    const Icon(Icons.call,
-                        size: 15, color: SamgoColors.textGrey),
+                    const Icon(
+                      Icons.call,
+                      size: 15,
+                      color: SamgoColors.textGrey,
+                    ),
                     const SizedBox(width: 6),
-                    Text(
-                      _noHp,
-                      style: const TextStyle(
-                        fontFamily: 'Poppins',
-                        fontSize: 14,
-                        color: SamgoColors.textGrey,
+                    Expanded(
+                      child: Text(
+                        user.noHp?.isNotEmpty == true
+                            ? user.noHp!
+                            : 'Nomor HP belum diisi',
+                        style: const TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 14,
+                          color: SamgoColors.textGrey,
+                        ),
                       ),
                     ),
                   ],
@@ -230,8 +372,11 @@ class _SumberTile extends StatelessWidget {
   final String title;
   final VoidCallback onTap;
 
-  const _SumberTile(
-      {required this.icon, required this.title, required this.onTap});
+  const _SumberTile({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -264,8 +409,11 @@ class _MenuItem extends StatelessWidget {
   final String title;
   final VoidCallback onTap;
 
-  const _MenuItem(
-      {required this.icon, required this.title, required this.onTap});
+  const _MenuItem({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -295,8 +443,11 @@ class _MenuItem extends StatelessWidget {
                     ),
                   ),
                 ),
-                const Icon(Icons.chevron_right,
-                    color: SamgoColors.textDark, size: 26),
+                const Icon(
+                  Icons.chevron_right,
+                  color: SamgoColors.textDark,
+                  size: 26,
+                ),
               ],
             ),
           ),
