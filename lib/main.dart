@@ -23,9 +23,13 @@ class SAMGOApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'SAMGO',
+
       theme: ThemeData(
         fontFamily: 'Poppins',
         scaffoldBackgroundColor: const Color(0xFFFFFFFF),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF16834A),
+        ),
       ),
       initialRoute:'/',
       routes: {
