@@ -221,13 +221,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         const Divider(height: 1, indent: 16, endIndent: 16),
 
                         _menu(Icons.help_outline, 'Pusat Bantuan', () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Halaman Pusat Bantuan belum dihubungkan',
-                              ),
-                            ),
-                          );
+                          Navigator.pushNamed(context,'/help-center');
                         }),
                       ],
                     ),
